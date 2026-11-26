@@ -1,96 +1,122 @@
 # TrendLine: Sales & Marks Trend Predictor
 
-A beginner-readable **Linear Algebra** web application built with **Streamlit** and **NumPy**.  
-It predicts sales trends (polynomial regression) and student final marks (multiple linear regression) using **ordinary least-squares regression implemented by hand**—no `scikit-learn` or `statsmodels` is used to fit the models.
+**Live demo:** [trendline-vivek.streamlit.app](https://trendline-vivek.streamlit.app)
+
+A Linear Algebra course project that predicts **sales trends** and **student final marks** using **least-squares regression**, built with Streamlit and NumPy.
+
+The math is implemented by hand using the **normal equations** and **QR decomposition**. No machine-learning library (such as `scikit-learn` or `statsmodels`) is used to fit the models.
 
 ---
 
-## What the Project Does
+## The Idea in Plain Words
 
-1. **Sales Trend Predictor (Polynomial Regression)**
-   - Fits a degree 1 (linear), 2 (quadratic), or 3 (cubic) curve to monthly sales data.
-   - Lets you forecast future months with a slider and visualizes actual points, the fitted curve, and future forecasts.
-   - Includes a 36-month sample dataset (`data/sales_data.csv`) with trend, seasonality, and noise, plus CSV upload support.
+Given a set of data points, such as monthly sales, we want the line or curve that comes **closest to all of them at once**, so we can extend it to make predictions.
 
-2. **Student Marks Predictor (Multiple Linear Regression)**
-   - Predicts `final_mark` from `midterm_mark`, `attendance_pct`, `weekly_study_hours`, and `assignment_avg`.
-   - Displays the fitted equation, a Predicted vs Actual scatter plot, and a feature-coefficient comparison chart.
-   - Includes an interactive form to predict a new student's final mark and supports custom CSV uploads.
+Each data point gives one equation, so we end up with **more equations than unknowns**. No single line passes through every point, which means the system has no exact solution. Least squares finds the **best possible approximation**: the line with the smallest total squared error.
 
-3. **Show the Linear Algebra (Inspectable Math)**
-   - Every prediction page has an expandable **"Show the Linear Algebra"** panel displaying:
-     - The design matrix $A$ (first rows)
-     - The normal matrix $A^T A$ and vector $A^T b$
-     - Solved coefficients $\hat{x}$ via **Normal Equations** (`np.linalg.solve`)
-     - Comparison with **QR Decomposition** ($R\hat{x} = Q^T b$) and **`np.linalg.lstsq`**
-     - Numerical verification of residual orthogonality ($A^T r \approx 0$)
+---
+
+## Features
+
+### 1. Sales Trend Predictor (Polynomial Regression)
+- Fits a **linear**, **quadratic**, or **cubic** curve to monthly sales data
+- Forecasts future months with an adjustable slider
+- Plots the actual data, the fitted curve, and the forecasted points
+
+### 2. Student Marks Predictor (Multiple Linear Regression)
+- Predicts a student's **final mark** from midterm mark, attendance %, weekly study hours, and assignment average
+- Shows the fitted equation, a predicted-vs-actual chart, and a comparison of feature coefficients
+- Includes a form to predict the final mark for a new student
+
+### 3. Show the Linear Algebra
+Each prediction page has an expandable panel showing the calculation step by step:
+- The design matrix $A$
+- $A^TA$ and $A^Tb$
+- The solved coefficients $\hat{x}$
+- A comparison of three methods (normal equations, QR decomposition, and `np.linalg.lstsq`), showing they agree
+- A numerical check that the residual is orthogonal to the column space ($A^Tr \approx 0$)
+
+Both pages also accept **custom CSV uploads**.
 
 ---
 
 ## The Math Behind It
 
-Given $m$ observations and $n$ parameters ($m > n$), the system $Ax = b$ is **overdetermined** and generally has no exact solution.
+### Overdetermined systems
+With $m$ data points and $n$ unknown coefficients ($m > n$), the system $Ax = b$ is overdetermined and generally has no exact solution.
 
-1. **Design Matrix $A$**:
-   - Polynomial fit of degree $d$: rows are $[1,\; t_i,\; t_i^2,\; \dots,\; t_i^d]$.
-   - Multiple linear regression: rows are $[1,\; x_{i,1},\; x_{i,2},\; \dots,\; x_{i,p}]$.
-2. **Projection onto $\text{Col}(A)$**:
-   - The best approximation $\hat{b} = A\hat{x}$ is the orthogonal projection of $b$ onto the column space of $A$.
-   - The residual vector $r = b - A\hat{x}$ is orthogonal to every column of $A$: $A^T r = 0$.
-3. **Normal Equations**:
-   $$A^T A \hat{x} = A^T b$$
-   Solved directly with `np.linalg.solve(A.T @ A, A.T @ b)` (avoiding `np.linalg.inv`).
-4. **QR Decomposition**:
-   Factor $A = Q R$ with orthonormal columns in $Q$ ($Q^T Q = I$) and upper-triangular $R$, reducing the normal equations to:
-   $$R \hat{x} = Q^T b$$
-5. **Metrics**:
-   $$R^2 = 1 - \frac{\|b - \hat{b}\|_2^2}{\|b - \bar{b}\|_2^2}, \qquad \text{RMSE} = \sqrt{\frac{1}{m}\sum_{i=1}^{m}(b_i - \hat{b}_i)^2}$$
+### Design matrix
+- **Polynomial fit of degree $d$:** each row is $[\,1,\ t_i,\ t_i^2,\ \dots,\ t_i^d\,]$
+- **Multiple linear regression:** each row is $[\,1,\ x_{i1},\ x_{i2},\ \dots,\ x_{ip}\,]$
+
+### Projection onto the column space
+The best approximation $\hat{b} = A\hat{x}$ is the **orthogonal projection** of $b$ onto $\text{Col}(A)$. The residual $r = b - A\hat{x}$ is orthogonal to every column of $A$:
+
+$$A^T r = 0$$
+
+### Normal equations
+Substituting $r = b - A\hat{x}$ into $A^T r = 0$ gives:
+
+$$A^TA\,\hat{x} = A^Tb$$
+
+This is solved with `np.linalg.solve`, without computing an inverse.
+
+### QR decomposition
+Factoring $A = QR$, where $Q$ has orthonormal columns ($Q^TQ = I$) and $R$ is upper-triangular, reduces the problem to:
+
+$$R\,\hat{x} = Q^Tb$$
+
+This method is more numerically stable because it avoids forming $A^TA$.
+
+### Measuring the fit
+
+$$R^2 = 1 - \frac{\sum_i (b_i - \hat{b}_i)^2}{\sum_i (b_i - \bar{b})^2} \qquad \text{RMSE} = \sqrt{\frac{1}{m}\sum_{i=1}^{m}(b_i - \hat{b}_i)^2}$$
+
+$R^2$ ranges from 0 to 1, where values closer to 1 mean the model explains more of the data. RMSE is the typical size of a prediction error, in the same units as the data.
+
+---
+
+## Data
+
+The sample datasets are **synthetic**, generated by `data/generate_data.py` with a fixed random seed (42) so the results are reproducible:
+- `sales_data.csv`: 36 months of sales with an upward trend, yearly seasonality, and random noise
+- `student_marks.csv`: 100 student records
 
 ---
 
 ## Project Structure
 
-```text
+```
 trendline/
-├── app.py                  # Streamlit UI (Sales Trend, Marks Predictor, About)
-├── regression.py           # Hand-written NumPy least-squares math
+├── app.py                  # Streamlit interface
+├── regression.py           # Least-squares math (normal equations, QR, metrics)
 ├── data/
-│   ├── generate_data.py    # Script used to generate the sample CSVs (seed=42)
-│   ├── sales_data.csv      # 36 months of sample sales data
-│   └── student_marks.csv   # 100 sample student records
-├── requirements.txt        # Python dependencies
-├── README.md
-└── .gitignore
+│   ├── generate_data.py    # Generates the sample datasets
+│   ├── sales_data.csv
+│   └── student_marks.csv
+├── requirements.txt
+└── README.md
 ```
 
 ---
 
-## How to Run Locally
+## Run Locally
 
-1. Open a terminal inside the `trendline/` folder.
-2. Create and activate a virtual environment:
-   ```bash
-   python -m venv .venv
-   # Windows (PowerShell):
-   .venv\Scripts\Activate.ps1
-   # macOS / Linux:
-   source .venv/bin/activate
-   ```
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Launch the Streamlit app:
-   ```bash
-   streamlit run app.py
-   ```
+```bash
+python -m venv .venv
+.venv\Scripts\Activate.ps1      # Windows (PowerShell)
+source .venv/bin/activate       # macOS / Linux
+pip install -r requirements.txt
+streamlit run app.py
+```
 
 ---
 
-## How to Deploy on Streamlit Community Cloud
+## Built With
+Python · NumPy · pandas · Streamlit
 
-1. Push the `trendline/` project folder to a GitHub repository.
-2. Sign in to [share.streamlit.io](https://share.streamlit.io/) with your GitHub account.
-3. Click **New app**, select your repository and branch, and set **Main file path** to `app.py` (or `trendline/app.py` if `trendline` is a subfolder inside your repo).
-4. Click **Deploy!** — Streamlit Community Cloud will install packages from `requirements.txt` automatically.
-
+## Team
+- NAYI VIVEKKUMAR ARVIND BHAI
+- OHM CHAUHAN
+- PADALIYA ISHA SURESHBHAI
+- PANCHAL TAMANNA RAJESHBHAI
