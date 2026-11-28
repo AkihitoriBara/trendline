@@ -1,9 +1,9 @@
 """
-Generate sample datasets for TrendLine using a fixed random seed.
+Generate synthetic sample datasets for TrendLine using a fixed random seed (42).
 
-Creates two CSV files in the same directory as this script:
-1. sales_data.csv    -- 36 months of sales (trend + seasonality + noise)
-2. student_marks.csv -- 100 students with 4 study/assessment features and final marks
+Outputs saved in data/:
+1. sample_sales.csv -- ~3 years of daily sales (columns: date, sales)
+2. sample_marks.csv -- 60 students across 8 semesters (columns: student_id, semester, marks)
 """
 
 from pathlib import Path
@@ -12,77 +12,77 @@ import pandas as pd
 
 
 def generate_sales_data(seed: int = 42) -> pd.DataFrame:
-    """Create 36 months of realistic sales data with trend, seasonality, and noise."""
+    """
+    Generate daily sales for 3 full years (2023-01-01 to 2025-12-31).
+    Includes an upward trend, yearly seasonality, and daily random noise.
+    """
     rng = np.random.default_rng(seed)
+    dates = pd.date_range(start="2023-01-01", end="2025-12-31", freq="D")
+    n_days = len(dates)
 
-    # Months 1 through 36 (3 full years)
-    months = np.arange(1, 37, dtype=int)
+    # Convert days into fractional years/months for smooth trend + seasonality
+    t_months = np.arange(n_days, dtype=np.float64) / 30.4375
 
-    # Underlying quadratic growth trend + 12-month seasonal cycle + random noise
-    trend = 120.0 + 3.8 * months + 0.08 * (months ** 2)
-    seasonality = 18.0 * np.sin(2.0 * np.pi * months / 12.0)
-    noise = rng.normal(loc=0.0, scale=8.5, size=len(months))
+    trend = 140.0 + 3.2 * t_months + 0.04 * (t_months ** 2)
+    seasonality = 28.0 * np.sin(2.0 * np.pi * t_months / 12.0 - 0.5)
+    noise = rng.normal(loc=0.0, scale=14.0, size=n_days)
 
-    sales = np.round(trend + seasonality + noise, 2)
+    sales = np.round(np.maximum(20.0, trend + seasonality + noise), 2)
 
     return pd.DataFrame(
         {
-            "month": months,
+            "date": dates.strftime("%Y-%m-%d"),
             "sales": sales,
         }
     )
 
 
-def generate_student_marks(seed: int = 42) -> pd.DataFrame:
-    """Create 100 synthetic student records for multiple linear regression."""
+def generate_marks_data(seed: int = 42) -> pd.DataFrame:
+    """
+    Generate synthetic marks for 60 students over 8 semesters.
+    Includes a realistic semester progression, small cohort effects, and noise.
+    """
     rng = np.random.default_rng(seed)
-    n_students = 100
+    n_students = 60
+    n_semesters = 8
 
-    # Independent features for each student
-    midterm_mark = np.round(rng.uniform(42.0, 96.0, size=n_students), 1)
-    attendance_pct = np.round(rng.uniform(55.0, 100.0, size=n_students), 1)
-    weekly_study_hours = np.round(rng.uniform(2.0, 20.0, size=n_students), 1)
-    assignment_avg = np.round(rng.uniform(48.0, 98.0, size=n_students), 1)
+    # Slight semester-to-semester variation around a smooth quadratic progression
+    semester_shifts = rng.normal(loc=0.0, scale=1.4, size=n_semesters)
+    student_baselines = rng.normal(loc=0.0, scale=5.5, size=n_students)
 
-    # True linear relationship plus realistic exam-day noise
-    noise = rng.normal(loc=0.0, scale=3.8, size=n_students)
-    raw_final = (
-        5.0
-        + 0.42 * midterm_mark
-        + 0.14 * attendance_pct
-        + 0.95 * weekly_study_hours
-        + 0.25 * assignment_avg
-        + noise
-    )
-    final_mark = np.round(np.clip(raw_final, 0.0, 100.0), 1)
+    records = []
+    for sem in range(1, n_semesters + 1):
+        sem_base = 63.0 + 3.6 * sem - 0.22 * (sem ** 2) + semester_shifts[sem - 1]
+        for s_idx in range(n_students):
+            student_id = f"STU-{s_idx + 1:03d}"
+            noise = rng.normal(loc=0.0, scale=4.5)
+            mark = float(np.clip(sem_base + student_baselines[s_idx] + noise, 0.0, 100.0))
+            records.append(
+                {
+                    "student_id": student_id,
+                    "semester": sem,
+                    "marks": round(mark, 1),
+                }
+            )
 
-    return pd.DataFrame(
-        {
-            "midterm_mark": midterm_mark,
-            "attendance_pct": attendance_pct,
-            "weekly_study_hours": weekly_study_hours,
-            "assignment_avg": assignment_avg,
-            "final_mark": final_mark,
-        }
-    )
+    return pd.DataFrame(records)
 
 
 def main() -> None:
-    """Generate and save both sample CSV files into the data/ folder."""
+    """Write both synthetic CSV files into the data/ directory."""
     data_dir = Path(__file__).resolve().parent
 
     sales_df = generate_sales_data(seed=42)
-    sales_path = data_dir / "sales_data.csv"
+    sales_path = data_dir / "sample_sales.csv"
     sales_df.to_csv(sales_path, index=False)
 
-    marks_df = generate_student_marks(seed=42)
-    marks_path = data_dir / "student_marks.csv"
+    marks_df = generate_marks_data(seed=42)
+    marks_path = data_dir / "sample_marks.csv"
     marks_df.to_csv(marks_path, index=False)
 
-    print(f"Saved {len(sales_df)} rows to {sales_path}")
-    print(f"Saved {len(marks_df)} rows to {marks_path}")
+    print(f"Generated {len(sales_df)} daily sales rows -> {sales_path}")
+    print(f"Generated {len(marks_df)} student mark rows -> {marks_path}")
 
 
 if __name__ == "__main__":
     main()
-

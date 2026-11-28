@@ -3,10 +3,14 @@
 venv/
 env/
 
-# Python cache
+# SQLite database files
+*.db
+
+# Python cache & test cache
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
 
 # IDE & OS files
 .vscode/
@@ -16,4 +20,3 @@ Thumbs.db
 
 # Streamlit secrets
 .streamlit/secrets.toml
-
